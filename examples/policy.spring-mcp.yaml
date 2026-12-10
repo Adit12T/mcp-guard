@@ -1,0 +1,40 @@
+# mcp-guard in front of https://github.com/Adit12T/spring-boot-mcp-server (engineering tools).
+# Put this file next to the two repositories' parent folder, or change the paths below.
+upstream:
+  url: http://localhost:8080/mcp
+  # The gateway gets its OWN token for the server. Keycloak tokens expire, so the command runs again
+  # every token_ttl_s seconds and after a 401. No shell is used: the command is split on spaces.
+  token_command: ../spring-boot-mcp-server/docker/get-token.sh engineering
+  token_ttl_s: 240
+  timeout_s: 30
+
+lockfile: spring-tools.lock.json
+audit_log: audit/spring-audit.jsonl
+tool_cache_ttl_s: 0          # read tool definitions again before each call (catches a mid-session change)
+
+roles:
+  debugging-agent:
+    allow_tools: [analyze_error_logs, get_java_source]
+    rate_limit_per_minute: 30
+    max_argument_bytes: 2048
+  edi-agent:
+    allow_tools: [compare_edi_environments]
+    rate_limit_per_minute: 10
+    max_argument_bytes: 512
+
+clients:
+  # Replace with `mcp-guard hash-key` output for keys you generate. Never put a key itself here.
+  - name: intellij-debugging
+    key_sha256: REPLACE_WITH_64_HEX_CHARACTERS_FROM_mcp-guard_hash-key_____________
+    role: debugging-agent
+  - name: release-checker
+    key_sha256: REPLACE_WITH_64_HEX_CHARACTERS_FROM_mcp-guard_hash-key_____________
+    role: edi-agent
+
+tools:
+  get_java_source:
+    deny_patterns: ['[/\\]', '\.\.']        # a class name, never a path
+  compare_edi_environments:
+    deny_patterns: ['[^a-z]']                 # lower-case line of business only
+
+redact: [email, ssn, card, phone]
