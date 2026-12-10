@@ -1,0 +1,25 @@
+# Policy for the demo server in tests/fake_server.py (see examples/demo.sh).
+upstream:
+  url: http://127.0.0.1:9000/mcp
+  token_env: DEMO_UPSTREAM_TOKEN
+
+lockfile: demo-tools.lock.json
+audit_log: audit/demo-audit.jsonl
+
+roles:
+  analyst:
+    allow_tools: [search_claims, get_member, read_file, add_note]
+    rate_limit_per_minute: 30
+    max_argument_bytes: 4096
+
+clients:
+  # SHA-256 of the demo key "demo-analyst-key". Real keys: generate one and use `mcp-guard hash-key`.
+  - name: claims-agent
+    key_sha256: ba041bbd3d5f84055d10645d916eeace5ad28692224918c320e627f95bccbd3b
+    role: analyst
+
+tools:
+  read_file:
+    deny_patterns: ['\.\.', '^/', '\.ssh', '\.env']
+
+redact: [email, ssn, card, phone]

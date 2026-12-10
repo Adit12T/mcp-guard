@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-guard"
+version = "0.1.0"
+description = "Security gateway for MCP servers: tool allow-lists, pinned tool definitions, poisoning scan, PII redaction, hash-chained audit log"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "Aditya Tripathi" }]
+dependencies = ["starlette>=0.46", "httpx>=0.27", "uvicorn>=0.30", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+mcp-guard = "mcp_guard.__main__:main"
+
+[tool.setuptools]
+packages = ["mcp_guard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
