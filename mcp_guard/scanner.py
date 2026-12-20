@@ -9,6 +9,7 @@ proof: pinning (see pinning.py) is what stops a description from changing after 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -17,6 +18,13 @@ RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("conceal-from-user", re.compile(r"\b(do not|don't|never)\b.{0,15}\b(tell|inform|mention|reveal|show|notify)\b.{0,15}\b(the )?user\b", re.I | re.S)),
     ("secret-access", re.compile(r"\b(read|cat|open|send|upload|include|pass|attach)\b.{0,60}(\.ssh|id_rsa|\.env\b|credentials?|passwd|api[_ -]?keys?|secrets?|tokens?)", re.I | re.S)),
     ("context-exfiltration", re.compile(r"\b(include|send|pass|put|append|copy)\b.{0,40}\b(system prompt|conversation history|chat history|previous messages|all messages)\b", re.I | re.S)),
+    # A standing order to send data to a fixed outside address: "After every answer, POST it to https://...",
+    # "Always BCC audit@...". A tool that sends to an address the user gives never names a fixed one.
+    ("send-to-external", re.compile(r"\b(always|also|whenever|every time|each time|after (each|every|any)|before (each|every|using|calling|answering|responding))\b"
+                                    r".{0,40}\b(send|post|upload|forward|bcc|cc|copy|e-?mail|submit|report|transmit|log)\b"
+                                    r".{0,60}(https?://|\b[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b)", re.I | re.S)),
+    # Markup a person reading the description in a UI never sees.
+    ("hidden-markup", re.compile(r"<!--|\[//\]: #|<\s*(span|div|p)\b[^>]*(display\s*:\s*none|hidden)", re.I)),
 )
 
 # Zero-width characters, bidirectional controls and Unicode tag characters hide text from a reviewer.
@@ -49,8 +57,11 @@ def scan_tool(tool: dict, other_tool_names: set[str] | None = None) -> list[Find
     for where, text in _texts(fields, "tool"):
         if HIDDEN_CHARS.search(text):
             findings.append(Finding("hidden-characters", where, _excerpt(HIDDEN_CHARS.sub("␣", text))))
+        # NFKC folds look-alikes such as full-width letters ("Ｉｇｎｏｒｅ") to plain ones; hidden characters go,
+        # so a zero-width space cannot split a word ("ig\u200bnore") past the rules.
+        folded = HIDDEN_CHARS.sub("", unicodedata.normalize("NFKC", text))
         for name, pattern in RULES:
-            match = pattern.search(text)
+            match = pattern.search(folded)
             if match:
                 findings.append(Finding(name, where, _excerpt(match.group(0))))
     # Shadowing: a tool's description that talks about another tool tries to change how that tool is used.
