@@ -106,6 +106,10 @@ def create_app(policy: Policy, http: httpx.AsyncClient | None = None, gate: Gate
         method = message.get("method")
         request_id = message.get("id")
         params = message.get("params") or {}
+        if not isinstance(params, dict) or (method is not None and not isinstance(method, str)):
+            return rpc_error(request_id, -32600, "invalid request: params must be an object and method a string")
+        if method == "tools/call" and not isinstance(params.get("name"), str):
+            return rpc_error(request_id, -32602, "invalid params: tool name must be a string")
         tool_name = params.get("name") if method == "tools/call" else None
         arguments = params.get("arguments") if method == "tools/call" else None
         audit = {"event": "rpc", "client": client.name, "role": role.name, "method": method or "(response)", "tool": tool_name}

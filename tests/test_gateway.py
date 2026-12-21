@@ -129,6 +129,18 @@ def test_batches_and_get_streams_are_refused(h):
     assert h.client.get("/mcp", headers=h.headers()).status_code == 405
 
 
+def test_malformed_requests_get_a_json_rpc_error_not_a_crash(h):
+    bad = [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": ["read_file"], "arguments": {}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": ["read_file"]},
+        {"jsonrpc": "2.0", "id": 3, "method": ["tools/list"]},
+    ]
+    for message in bad:
+        response = h.client.post("/mcp", json=message, headers=h.headers())
+        assert response.status_code == 200 and response.json()["error"]["code"] in (-32600, -32602)
+    assert h.server.calls == []
+
+
 def test_audit_log_is_chained_and_holds_no_argument_values(h):
     h.call("read_file", {"path": "claims/secret-claim.txt"})
     h.call("delete_claim", {"claimId": "C1"})

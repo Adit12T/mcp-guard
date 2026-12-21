@@ -47,6 +47,9 @@ def redact_value(value: object, kinds: tuple[str, ...], counts: dict[str, int]) 
     """Redact every string in a JSON value. Keys are left alone."""
     if not kinds:
         return value
+    if isinstance(value, int) and not isinstance(value, bool) and "card" in kinds and _luhn_ok(str(abs(value))):
+        counts["card"] = counts.get("card", 0) + 1   # a card number sent as a JSON number
+        return "[REDACTED:card]"
     if isinstance(value, str):
         text, found = redact_text(value, kinds)
         for kind, n in found.items():

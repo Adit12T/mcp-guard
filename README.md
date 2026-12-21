@@ -34,7 +34,7 @@ flowchart LR
 | any request | Checks the client key (stored as SHA-256 in the policy). Checks that the session belongs to this client. Allows only the methods of the client's role. |
 | `tools/list` | Removes tools that the role may not use, tools that are not pinned, tools whose definition changed since pinning, and tools whose description fails the scan. Hidden tools and the reason are audited. |
 | `tools/call` | Reads the server's current definition of the tool and refuses the call if it is not allowed, not pinned, changed or poisoned. Checks the size, deny patterns and a top-level schema of the arguments. Applies a per-client, per-tool rate limit. |
-| tool results | Masks emails, US SSNs, card numbers (Luhn-checked) and US phone numbers, in JSON and SSE responses. |
+| tool results | Masks emails, US SSNs, card numbers (Luhn-checked, also JSON numbers) and US phone numbers, in JSON and SSE responses. |
 | `GET` stream | Refused with 405, because server-initiated messages would bypass the checks. The MCP spec allows this. |
 
 The gateway uses its own credential for the server. It never forwards the agent's key (the MCP authorization spec forbids
