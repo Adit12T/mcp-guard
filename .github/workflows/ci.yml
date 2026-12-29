@@ -36,6 +36,20 @@ jobs:
       - run: pip install -e .
       - run: ./examples/demo.sh
 
+  keycloak:
+    # Real tokens from a real identity provider: audience, scopes, step-up, a user, a new signing key.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: ./examples/keycloak/test.sh
+      - if: failure()
+        run: docker logs --tail 100 mcp-guard-keycloak || true
+
   docker:
     runs-on: ubuntu-latest
     steps:

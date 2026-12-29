@@ -1,0 +1,24 @@
+# Policy for examples/keycloak/test.sh: agents sign in at Keycloak; there are no static keys.
+upstream:
+  url: http://127.0.0.1:9000/mcp
+  token_env: DEMO_UPSTREAM_TOKEN
+
+lockfile: tools.lock.json
+audit_log: audit/audit.jsonl
+
+roles:
+  analyst:
+    allow_tools: [search_claims, get_member]
+
+identity:
+  resource: http://127.0.0.1:8090/mcp
+  issuers:
+    - issuer: http://127.0.0.1:8180/realms/claims
+      jwks_url: http://127.0.0.1:8180/realms/claims/protocol/openid-connect/certs   # plain http only on this machine
+      algorithms: [RS256]
+  agents:
+    - {client_id: claims-bot, role: analyst}
+
+tools:
+  get_member:
+    require_scopes: [members:read]
