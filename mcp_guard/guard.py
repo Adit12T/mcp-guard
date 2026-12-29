@@ -54,6 +54,17 @@ class Gate:
             visible.append(tool)
         return visible, hidden
 
+    def missing_scopes(self, name: str, scopes: frozenset[str] | None) -> tuple[str, ...]:
+        """All scopes the call needs, if the caller lacks any of them. The client asks for them in one step."""
+        rule = self.policy.tool_rules.get(name)
+        if rule is None or set(rule.require_scopes) <= (scopes or frozenset()):
+            return ()
+        return rule.require_scopes
+
+    def needs_approval(self, name: str) -> bool:
+        rule = self.policy.tool_rules.get(name)
+        return rule is not None and rule.require_approval
+
     # -- tools/call -------------------------------------------------------------------------------
     def check_call(self, client: str, role: Role, tool: dict | None, name: str, arguments: object, all_names: set[str]) -> str | None:
         """Reason to deny the call, or None to allow it."""

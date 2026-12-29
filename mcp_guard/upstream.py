@@ -14,7 +14,9 @@ import time
 
 import httpx
 
+from . import __version__
 from .config import Upstream
+from .protocol import META_VERSION, MIRROR_HEADERS, PARAM_PREFIX, is_stateless
 
 FORWARD_HEADERS = ("content-type", "accept", "mcp-session-id", "mcp-protocol-version")
 
@@ -51,7 +53,11 @@ class UpstreamClient:
         self.tokens = TokenSource(cfg)
 
     async def send(self, method: str, body: bytes | None, client_headers: dict[str, str]) -> httpx.Response:
-        headers = {k: v for k, v in client_headers.items() if k.lower() in FORWARD_HEADERS}
+        headers = {k.lower(): v for k, v in client_headers.items() if k.lower() in FORWARD_HEADERS}
+        if is_stateless(headers.get("mcp-protocol-version")):
+            headers.pop("mcp-session-id", None)
+            headers |= {k.lower(): v for k, v in client_headers.items()
+                        if k.lower() in MIRROR_HEADERS or k.lower().startswith(PARAM_PREFIX)}
         headers.setdefault("accept", "application/json, text/event-stream")
         response = await self._send(method, body, headers, refresh=False)
         if response.status_code == 401 and self.cfg.token_command:
@@ -66,7 +72,12 @@ class UpstreamClient:
 
     async def rpc(self, payload: dict, session_id: str | None, protocol: str | None) -> list[dict]:
         headers = {"content-type": "application/json"}
-        if session_id:
+        if is_stateless(protocol):
+            meta = {META_VERSION: protocol, "io.modelcontextprotocol/clientCapabilities": {},
+                    "io.modelcontextprotocol/clientInfo": {"name": "mcp-guard", "version": __version__}}
+            payload = {**payload, "params": {**payload.get("params", {}), "_meta": meta}}
+            headers["mcp-method"] = payload["method"]
+        elif session_id:
             headers["mcp-session-id"] = session_id
         if protocol:
             headers["mcp-protocol-version"] = protocol

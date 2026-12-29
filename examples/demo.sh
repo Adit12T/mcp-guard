@@ -8,7 +8,7 @@ POLICY=examples/policy.demo.yaml
 KEY=demo-analyst-key
 GW=http://127.0.0.1:8090/mcp
 export DEMO_UPSTREAM_TOKEN=demo-gateway-token
-rm -f examples/demo-tools.lock.json examples/audit/demo-audit.jsonl
+rm -f examples/demo-approvals.sqlite* examples/demo-tools.lock.json examples/audit/demo-audit.jsonl
 
 pids=()
 cleanup() { kill "${pids[@]}" 2>/dev/null || true; }
@@ -46,12 +46,24 @@ check "get_member       -> PII redacted" "$out" 'REDACTED:ssn'
 out=$(rpc '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"../../etc/passwd"}}}')
 check "read_file ../..  -> denied" "$out" 'deny pattern'
 
-echo "== 6. Rug pull: the server changes a description after it was pinned"
+echo "== 6. A dangerous tool waits for a person"
+DELETE='{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"delete_claim","arguments":{"claimId":"C1"}}}'
+export MCP_GUARD_APPROVER_KEY=demo-approver-key
+out=$(rpc "$DELETE")
+check "delete_claim C1  -> waits for approval" "$out" 'waits for approval'
+id=$(echo "$out" | python -c 'import json,sys; print(json.load(sys.stdin)["error"]["data"]["approval_id"])')
+mcp-guard approvals | sed 's/^/   /'
+mcp-guard approve "$id" >/dev/null
+check "delete_claim C2  -> still waits (other arguments)" "$(rpc "${DELETE/C1/C2}")" 'waits for approval'
+check "delete_claim C1  -> runs" "$(rpc "$DELETE")" 'delete_claim ok'
+check "delete_claim C1  -> waits again (approval is spent)" "$(rpc "$DELETE")" 'waits for approval'
+
+echo "== 7. Rug pull: the server changes a description after it was pinned"
 kill "$server"; wait "$server" 2>/dev/null || true
 start_server RUG_PULL=1
 out=$(rpc '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"search_claims","arguments":{"memberId":"M1"}}}')
 check "search_claims    -> blocked (definition changed)" "$out" 'changed since it was pinned'
 
-echo "== 7. Audit log"
+echo "== 8. Audit log"
 mcp-guard --policy "$POLICY" verify-audit
 echo "Demo passed."
