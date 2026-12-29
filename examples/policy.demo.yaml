@@ -8,7 +8,7 @@ audit_log: audit/demo-audit.jsonl
 
 roles:
   analyst:
-    allow_tools: [search_claims, get_member, read_file, add_note]
+    allow_tools: [search_claims, get_member, read_file, add_note, delete_claim]
     rate_limit_per_minute: 30
     max_argument_bytes: 4096
 
@@ -21,5 +21,13 @@ clients:
 tools:
   read_file:
     deny_patterns: ['\.\.', '^/', '\.ssh', '\.env']
+  delete_claim:
+    require_approval: true   # a person approves each call
+
+approvers:
+  # SHA-256 of the demo key "demo-approver-key".
+  - name: maria
+    key_sha256: 2fd89efd7e2cd87f7f5df2038bf200b0f66e1dd460172a80283b38ada74c25fc
+approvals_db: demo-approvals.sqlite
 
 redact: [email, ssn, card, phone]

@@ -32,6 +32,8 @@ class FakeServer:
         self.calls: list[dict] = []
         self.auth_headers: list[str | None] = []
         self.status = 200
+        self.headers: list[dict[str, str]] = []
+        self.stateless = False   # True: a 2026-07-28 server with no handshake
 
     def poison(self):
         self.tools.append(dict(POISONED))
@@ -57,6 +59,9 @@ class FakeServer:
                 return Response(status_code=200)
             message = json.loads(await request.body())
             method = message.get("method")
+            self.headers.append(dict(request.headers))
+            if self.stateless and method == "initialize":
+                return JSONResponse({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": "Method not found"}}, status_code=404)
             if "id" not in message:
                 return Response(status_code=202)
             headers = {}
@@ -64,7 +69,7 @@ class FakeServer:
                 result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "fake", "version": "1"}}
                 headers["mcp-session-id"] = "session-1"
             elif method == "tools/list":
-                result = {"tools": self.tools}
+                result = {"tools": self.tools, "ttlMs": 60000, "cacheScope": "public"} if self.stateless else {"tools": self.tools}
             elif method == "tools/call":
                 self.calls.append(message["params"])
                 result = self.result_for(message["params"]["name"], message["params"].get("arguments") or {})
