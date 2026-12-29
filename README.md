@@ -18,6 +18,7 @@ The controls are mapped to the [OWASP MCP Top 10](https://owasp.org/projects/mcp
 |---|---|
 | Test suite (`pytest`) | 83 tests, all pass |
 | End-to-end demo (`examples/demo.sh`, run in CI) | poisoned tool refused at pin time; 401 without a key; role filtering; PII redacted; path traversal denied; dangerous call held, approved once, and held again; mid-session rug pull blocked; audit chain intact |
+| Real identity provider (`examples/keycloak/test.sh`, run in CI) | Keycloak 26.8: tokens for another resource, from an unregistered client or changed are refused; step-up with the scope from the challenge; token for a user; new signing key |
 | Mutation check | removing the pin check fails 2 rug-pull tests; removing redaction fails 3 tests. For the 0.2 controls, removing any one of these fails 1 to 8 tests: audience check, scope check, approval, single use, binding to the arguments, header check, duplicate-key check |
 | [ai-eval](https://github.com/Adit12T/ai-eval) suite `mcp-guard`, from outside | 38 of 38 cases pass |
 | Real tool descriptions of [spring-boot-mcp-server](https://github.com/Adit12T/spring-boot-mcp-server) | 0 blocking findings; 1 shadowing warning for a person to review (`get_refund_approval` names `issue_customer_refund`) |
@@ -90,6 +91,7 @@ tools:
 
 - A call without the scope gets `403` with `error="insufficient_scope"` and all scopes that the call needs. The agent can ask
   the issuer for them and try again (the step-up flow of the MCP authorization spec).
+- A complete example with Keycloak: [`examples/keycloak`](examples/keycloak). Run `./examples/keycloak/test.sh`.
 - `/.well-known/oauth-protected-resource` tells clients where to get a token (RFC 9728).
 - The audit log has the agent, the user (`sub`) and, for delegated tokens, the actor (`act`, RFC 8693).
 
@@ -159,6 +161,7 @@ python -m pytest -q
 | `tests/test_gateway.py` | Agent -> gateway -> fake server: keys, no token passthrough, role filtering, poisoned and unpinned tools, rug pull (with and without a new list), argument checks, path traversal, PII in JSON and SSE, rate limit, methods, session ownership, batches, GET, audit content, server down |
 | `tests/test_identity.py` | Tokens (11 kinds of bad token), key rotation, scopes, approvals (binding, single use, expiry, self-approval, flooding), revision 2026-07-28, unsafe policies |
 | `tests/test_units.py` | Scanner rules and false positives, hash stability, lockfile diff, redaction, audit chain (edit, delete, append), rate limit window, policy validation |
+| `examples/keycloak/test.sh` | Agent identity with a real Keycloak (CI job `keycloak`) |
 | `examples/demo.sh` | The real CLI and server, end to end (CI job `demo`) |
 
 ## Layout
